@@ -25,6 +25,19 @@ function networkBytes() {
 	}
 }
 
+function diskCapacity(dataDir) {
+	try {
+		const disk = statfsSync(dataDir)
+		return {
+			diskTotal: disk.blocks * disk.bsize,
+			diskUsed: (disk.blocks - disk.bfree) * disk.bsize,
+			diskAvailable: disk.bavail * disk.bsize,
+		}
+	} catch {
+		return { diskTotal: null, diskUsed: null, diskAvailable: null }
+	}
+}
+
 export function sampleMetrics(dataDir) {
 	let cpu = cpuTimes()
 	let network = networkBytes()
@@ -43,16 +56,13 @@ export function sampleMetrics(dataDir) {
 		const rate = key => currentNetwork && network && elapsed >= 1
 			? Math.max(0, Math.round((currentNetwork[key] - network[key]) / elapsed))
 			: 0
-		const disk = statfsSync(dataDir)
 		const ramTotal = totalmem()
 		latest = {
 			cpuPercent,
 			cpuCores: current.cores,
 			ramTotal,
 			ramPercent: Math.round(100 * (1 - freemem() / ramTotal)),
-			diskTotal: disk.blocks * disk.bsize,
-			diskUsed: (disk.blocks - disk.bfree) * disk.bsize,
-			diskAvailable: disk.bavail * disk.bsize,
+			...diskCapacity(dataDir),
 			network: currentNetwork ? { down: rate('rx'), up: rate('tx') } : null,
 		}
 		network = currentNetwork
