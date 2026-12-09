@@ -1,37 +1,43 @@
 <template>
-	<form class="modal-card web-card-editor" @submit.prevent="submit">
+	<form class="modal-card web-card-editor" @submit.prevent="submit" @input="confirmRemoval = false">
 		<header class="modal-card-head"><h2 class="modal-card-title">{{ creating ? 'Create icon' : title }}</h2></header>
 		<IconDesigner v-if="creating" :initial="iconDesign" @apply="useCreatedIcon" @cancel="creating = false" />
-		<section v-else class="modal-card-body">
+		<section v-else class="modal-card-body" @click="confirmRemoval = false">
 			<b-field label="Name" label-for="card-name">
-				<input id="card-name" v-model.trim="draft.name" class="input" maxlength="80" required>
+				<input id="card-name" :disabled="saving" v-model.trim="draft.name" class="input" maxlength="80" required>
 			</b-field>
 			<b-field label="Address" label-for="card-url">
-				<input id="card-url" v-model.trim="draft.url" class="input" type="url" placeholder="https://example.com" maxlength="2048" required>
+				<input id="card-url" :disabled="saving" v-model.trim="draft.url" class="input" type="url" placeholder="https://example.com" maxlength="2048" required>
 			</b-field>
 			<b-field label="Icon URL" label-for="card-icon">
-				<input id="card-icon" v-model.trim="iconURL" class="input" type="url" maxlength="2048" placeholder="https://example.com/icon.png" @input="clearFile">
+				<input id="card-icon" :disabled="saving" v-model.trim="iconURL" class="input" type="url" maxlength="2048" placeholder="https://example.com/icon.png" @input="clearFile">
 			</b-field>
 			<div class="icon-editor mt-4">
 				<img v-if="fileIcon" :src="fileIcon" :alt="iconDesign ? 'Created icon' : 'Uploaded icon'" width="48" height="48">
 				<div>
 					<label for="card-icon-file" class="label">Upload an icon</label>
-					<input id="card-icon-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,.svg" @change="readIcon">
+					<input id="card-icon-file" :disabled="saving" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,.svg" @change="readIcon">
 				</div>
-				<b-button v-if="fileIcon" size="is-small" @click="clearFile">Clear icon</b-button>
+				<b-button v-if="fileIcon" size="is-small" :disabled="saving" @click="clearFile">Clear icon</b-button>
 			</div>
 			<b-button class="mt-3" icon-left="palette-outline" :disabled="saving || processing" @click="creating = true">{{ iconDesign ? 'Edit created icon' : 'Create icon' }}</b-button>
 			<div v-if="canRemove" class="buttons mt-4">
 				<b-button size="is-small" :disabled="saving || !canMoveEarlier" @click="$emit('move', -1)">Move earlier</b-button>
 				<b-button size="is-small" :disabled="saving || !canMoveLater" @click="$emit('move', 1)">Move later</b-button>
 			</div>
-			<p v-if="uploadError || error" class="has-text-danger mt-3" role="alert">{{ uploadError || error }}</p>
+			<div v-if="uploadError" class="has-text-danger mt-3" role="alert">
+				<p>{{ uploadError }}</p>
+				<b-button size="is-small" class="mt-2" :disabled="saving" @click="uploadError = ''">
+					{{ fileIcon || iconURL ? 'Keep current icon' : 'Continue without upload' }}
+				</b-button>
+			</div>
+			<p v-else-if="error" class="has-text-danger mt-3" role="alert">{{ error }}</p>
 		</section>
 		<footer v-if="!creating" class="modal-card-foot modal-actions">
 			<b-button v-if="canRemove" type="is-danger is-light" :disabled="saving" @click="remove">{{ confirmRemoval ? 'Confirm removal' : 'Remove' }}</b-button>
 			<div class="right-actions">
 				<b-button :disabled="saving" @click="$emit('cancel')">Cancel</b-button>
-				<b-button native-type="submit" type="is-primary" :loading="saving || processing" :disabled="!!uploadError">{{ canRemove ? 'Save' : 'Add card' }}</b-button>
+				<b-button native-type="submit" type="is-primary" :loading="saving || processing" :disabled="!canSubmit">{{ canRemove ? 'Save' : 'Add card' }}</b-button>
 			</div>
 		</footer>
 	</form>
@@ -59,6 +65,7 @@ const creating = ref(false)
 const processing = ref(false)
 const uploadError = ref('')
 const confirmRemoval = ref(false)
+const canSubmit = computed(() => !props.saving && !creating.value && !processing.value && !uploadError.value)
 const title = computed(() => props.canRemove ? 'Edit card' : 'Add card')
 let selection = 0
 
@@ -141,7 +148,8 @@ function useCreatedIcon({ icon, design }) {
 }
 
 function submit() {
-	if (creating.value || processing.value || uploadError.value) return
+	confirmRemoval.value = false
+	if (!canSubmit.value) return
 	emit('save', {
 		id: draft.value.id,
 		name: draft.value.name,
