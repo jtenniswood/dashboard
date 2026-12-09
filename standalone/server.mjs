@@ -1,9 +1,11 @@
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
-import { createReadStream, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
-import { extname, resolve, sep } from 'node:path'
+import { createReadStream, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { stat } from 'node:fs/promises'
+import { basename, extname, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { sampleMetrics } from './metrics.mjs'
+import { matchesTag, selectEncoding, staticAsset } from './static-assets.mjs'
 import { wallpapers } from './wallpapers.mjs'
 
 const staticDir = fileURLToPath(new URL('../dist', import.meta.url)).replace(/\/$/, '')
@@ -198,20 +200,42 @@ async function save(req, res) {
 function serve(req, res, pathname) {
 	const path = resolve(staticDir, '.' + (pathname === '/' ? '/index.html' : pathname))
 	if (!path.startsWith(staticDir + sep)) return json(res, 404, { error: 'Not found.' })
-	return serveFile(req, res, path, /\.[a-f0-9]{8}\./.test(path))
+	return serveFile(req, res, path)
 }
 
-function serveFile(req, res, path, immutable) {
-	const file = statSync(path, { throwIfNoEntry: false })
+async function serveFile(req, res, path, uploaded = false) {
+	let file
+	try {
+		file = await stat(path)
+	} catch (error) {
+		if (error.code !== 'ENOENT' && error.code !== 'ENOTDIR') throw error
+	}
 	if (!file?.isFile()) return json(res, 404, { error: 'Not found.' })
+	const immutable = uploaded || /\.[a-f0-9]{8}\./.test(basename(path))
+	const asset = uploaded ? { etag: `"${basename(path, '.png')}"` } : await staticAsset(path, file)
+	const encoding = selectEncoding(req.headers['accept-encoding'], !!asset.compressed)
+	if (asset.compressed || !encoding) res.setHeader('Vary', 'Accept-Encoding')
+	if (!encoding) {
+		res.writeHead(406, { 'Cache-Control': 'no-store' })
+		return res.end()
+	}
+	res.setHeader('Cache-Control', immutable ? 'public, max-age=31536000, immutable' : 'no-cache')
+	res.setHeader('ETag', asset.etag)
+	if (matchesTag(req.headers['if-none-match'], asset.etag)) {
+		res.writeHead(304)
+		return res.end()
+	}
+	const body = encoding === 'gzip' ? asset.compressed : asset.bytes
+	if (encoding === 'gzip') res.setHeader('Content-Encoding', 'gzip')
 	res.writeHead(200, {
 		'Content-Type': mime[extname(path)] || 'application/octet-stream',
-		'Content-Length': file.size,
-		'Cache-Control': immutable ? 'public, max-age=31536000, immutable' : 'no-cache',
+		'Content-Length': body?.length ?? file.size,
 	})
 	if (req.method === 'HEAD') return res.end()
+	if (body) return res.end(body)
 	const stream = createReadStream(path)
 	stream.on('error', error => res.destroy(error))
+	res.on('close', () => stream.destroy())
 	stream.pipe(res)
 }
 
@@ -229,8 +253,8 @@ const server = createServer(async (req, res) => {
 		if (pathname === '/api/metrics') return json(res, 200, metrics())
 		if (pathname === '/api/inventory') return json(res, 200, inventory())
 		const icon = iconPath.exec(pathname)
-		if (icon) return serveFile(req, res, resolve(iconDir, icon[1]), true)
-		return serve(req, res, pathname)
+		if (icon) return await serveFile(req, res, resolve(iconDir, icon[1]), true)
+		return await serve(req, res, pathname)
 	} catch (error) {
 		if (error instanceof URIError) return json(res, 400, { error: 'Invalid request.' })
 		console.error(error)
