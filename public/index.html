@@ -43,7 +43,9 @@
 		html[data-theme=light] { background: #fff; }
 		html[data-theme=dark] { background: #000; color-scheme: dark; }
 	</style>
+	<% if (htmlWebpackPlugin.options.title !== 'Dashboard') { %>
 	<link href="<%= BASE_URL %>css/animate.min.css" rel="stylesheet">
+	<% } %>
 	<link href="<%= BASE_URL %>css/custom.css" rel="stylesheet">
 	<title>
 		<%= htmlWebpackPlugin.options.title === 'Dashboard' ? 'Dashboard' : 'ReCasaOS' %>
