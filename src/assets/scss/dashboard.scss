@@ -1,0 +1,38 @@
+// The standalone page always sets data-theme="light". Use the same theme
+// and component styles as CasaOS without shipping its other screens.
+@use "common/variables" as *;
+@use "dashboard-theme";
+@use "bulma/sass/base";
+@use "bulma/sass/elements/button";
+@use "bulma/sass/elements/delete";
+@use "bulma/sass/elements/icon";
+@use "bulma/sass/form/input-textarea";
+@use "bulma/sass/form/tools";
+@use "bulma/sass/components/modal";
+@use "bulma/sass/grid/columns";
+@use "bulma/sass/layout/container";
+@use "bulma/sass/helpers/flexbox";
+@use "bulma/sass/helpers/spacing";
+@use "bulma/sass/helpers/typography";
+@use "bulma/sass/helpers/visibility";
+
+@use "buefy/src/scss/utils/all";
+@use "buefy/src/scss/components/form";
+@use "buefy/src/scss/components/icon" as buefy-icon;
+@use "buefy/src/scss/components/modal" as buefy-modal;
+
+@use "common/tokens";
+@use "common/root";
+@use "common/buttons";
+@use "common/size";
+@use "common/icon" as casa-icon;
+@use "common/card";
+@use "common/scrollbars";
+@use "common/modal" as casa-modal;
+@use "common/others";
+@use "common/widgets";
+@use "dashboard-icons";
+
+// Only these two text colours are used from Bulma's colour helper matrix.
+.has-text-white { color: $white !important; }
+.has-text-danger { color: $danger !important; }

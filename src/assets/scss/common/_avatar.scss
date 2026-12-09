@@ -1,3 +1,5 @@
+@use "variables" as *;
+
 .avatar {
 	border: 1px solid $avatar-border-color;
 	border-radius: 50%;

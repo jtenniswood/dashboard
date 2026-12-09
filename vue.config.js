@@ -29,8 +29,8 @@ module.exports = {
 					loadPaths: ['./node_modules', './src/assets'],
 					// Bulma 1 still calls Sass's deprecated global colour builtins, and
 					// it is recompiled once per SCSS unit - 83 units x 5 warnings is
-					// ~2700 lines of log per build, none of it actionable here. Our own
-					// @import deprecations are still reported.
+					// ~2700 lines of log per build, none of it actionable here.
+					// Warnings in our own styles remain visible.
 					quietDeps: true,
 				},
 			},
@@ -52,18 +52,16 @@ module.exports = {
 		config.resolve.extensions.prepend('.ts')
 		config.module.rule('js').test(/\.m?[jt]sx?$/)
 
-		const oneOfsMap = config.module.rule('scss').oneOfs.store
-		oneOfsMap.forEach((item) => {
-			item.use('style-resources-loader')
+		// Vue components use bare theme variables. Stylesheet entry points
+		// load their dependencies explicitly through Sass modules.
+		for (const rule of ['vue', 'vue-modules']) {
+			config.module.rule('scss').oneOf(rule).use('style-resources-loader')
 				.loader('style-resources-loader')
 				.options({
-					// _color.scss is 44 lines of CSS RULES, not variables. Prepended, it
-					// made every following @use a hard error, and it duplicated those
-					// rules into ~95 chunks. It is still imported once from app.scss.
 					patterns: ['./src/assets/scss/common/_variables.scss'],
 				})
 				.end()
-		})
+		}
 		config.plugin('ignore').use(
 			new webpack.IgnorePlugin({
 				resourceRegExp: /^\.\/locale$/, // 这是一个示例，忽略所有 locale 文件

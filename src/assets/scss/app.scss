@@ -1,11 +1,4 @@
-// Bulma and Buefy come first: @use may not follow any other rule, and the
-// three plain-CSS @import lines below are rules.
-//
-// bulma/sass/utilities/_all does not exist in Bulma 1, and common/variables is
-// already prepended to this file by style-resources-loader (loading a
-// `@forward ... with` file twice is fatal), so both are gone. `@use` rather
-// than `@import`: @import compiles fine against Bulma 1 and silently throws
-// every variable override away.
+@use "common/variables";
 @use "bulma/sass";
 @use "buefy/src/scss/buefy" with (
 	$toast-border-radius: 6px,
@@ -23,42 +16,35 @@
 );
 
 // Theme tokens (--casa-*), read by every partial and component below.
-@import "common/tokens";
+@use "common/tokens";
 
-// Import materialdesignicons
-@import "~@mdi/font/css/materialdesignicons.min.css";
-
-// Import Swiper Style
-@import "~swiper/swiper-bundle.css";
-
-// Import CasaOS IconFont
-@import '~iconfonts-casaos/casaos-iconfonts.css';
+@use "common/vendor";
 
 // Import CasaOS Styles
 // Commons
-@import "common/root";
-@import "common/font";
-@import "common/color";
-@import "common/spacing";
-@import "common/buttons";
-@import "common/title";
-@import "common/size";
-@import "common/images";
-@import "common/icon";
-@import "common/tabs";
-@import "common/card";
-@import "common/scrollbars";
-@import "common/animate";
-@import "common/avatar";
-@import "common/modal";
-@import "common/others";
-@import "common/widgets";
-@import "common/sections";
-@import "common/toast";
-@import "common/snackbar";
+@use "common/root";
+@use "common/font";
+@use "common/color";
+@use "common/spacing";
+@use "common/buttons";
+@use "common/title";
+@use "common/size";
+@use "common/images";
+@use "common/icon";
+@use "common/tabs";
+@use "common/card";
+@use "common/scrollbars";
+@use "common/animate";
+@use "common/avatar";
+@use "common/modal";
+@use "common/others";
+@use "common/widgets";
+@use "common/sections";
+@use "common/toast";
+@use "common/snackbar";
 // following the casa design specification
-@import "common/dropdown";
+@use "common/dropdown";
 
 // Pages and Components
-@import "components/filebrowser";
+@use "components/filebrowser";
 

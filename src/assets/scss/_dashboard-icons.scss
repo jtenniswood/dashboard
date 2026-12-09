@@ -1,0 +1,25 @@
+// Six toolbar and fallback icons from @mdi/font 6.9.96. The full Material
+// Symbols picker is independent. Regenerate from the repository root with
+// uv run --with 'fonttools[woff]' pyftsubset node_modules/@mdi/font/fonts/materialdesignicons-webfont.woff2 --unicodes=F0045,F005D,F01D8,F020A,F0E0C,F059F --flavor=woff2 --output-file=src/assets/fonts/dashboard-icons.woff2
+@font-face {
+	font-family: "Material Design Icons";
+	src: url("../fonts/dashboard-icons.woff2") format("woff2");
+}
+
+.mdi::before {
+	display: inline-block;
+	font: normal normal normal 1em/1 "Material Design Icons";
+	line-height: inherit;
+	text-rendering: auto;
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+}
+
+.mdi-24px::before { font-size: 24px; }
+.mdi-36px::before { font-size: 36px; }
+.mdi-arrow-down::before { content: "\F0045"; }
+.mdi-arrow-up::before { content: "\F005D"; }
+.mdi-dots-horizontal::before { content: "\F01D8"; }
+.mdi-eyedropper::before { content: "\F020A"; }
+.mdi-palette-outline::before { content: "\F0E0C"; }
+.mdi-web::before { content: "\F059F"; }

@@ -1,3 +1,5 @@
+@use "variables" as *;
+
 // Theme tokens: the one place a colour may differ between the light and the
 // dark theme.
 //
@@ -10,8 +12,7 @@
 // attribute, always with a concrete value).
 //
 // Names say what a colour is FOR, never what it looks like: --casa-hover is a
-// background whatever grey it happens to be. Only app.scss imports this file;
-// style-resources-loader must not prepend it, it emits rules.
+// background whatever grey it happens to be. Load this once per application entry point because it emits rules.
 
 :root {
 	// Light chrome: the top bar, modals, dropdowns, panels, toasts.

@@ -123,7 +123,8 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { nanoid } from 'nanoid'
-import Draggable from 'vuedraggable'
+// The default UMD build bundles a second set of browser polyfills.
+import Draggable from 'vuedraggable/src/vuedraggable.js'
 import CardContextMenu from './CardContextMenu.vue'
 import CardEditor from './CardEditor.vue'
 import CardIcon from './CardIcon.vue'

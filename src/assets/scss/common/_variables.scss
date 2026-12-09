@@ -62,6 +62,7 @@
 // from the module instead means there is one definition of $grey again.
 @use "bulma/sass/utilities/initial-variables" as *;
 @use "bulma/sass/utilities/derived-variables" as *;
+@forward "bulma/sass/utilities/functions";
 @use "bulma/sass/utilities/functions" as *;
 @use "bulma/sass/utilities/mixins" as *;
 
