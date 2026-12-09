@@ -92,7 +92,7 @@
 		<CardContextMenu ref="contextMenu" @edit="openCard" @move="moveCard" @wallpaper="showWallpaperPicker" @recolour="recolourCard" />
 
 		<b-modal v-model="cardOpen" :destroy-on-hide="false" has-modal-card :can-cancel="!saving" aria-role="dialog" aria-modal aria-label="Edit dashboard card">
-			<CardEditor v-if="editingCard" :key="editingCard.id" :card="editingCard"
+			<CardEditor v-if="cardOpen && editingCard" :key="editingCard.id" :card="editingCard"
 				:can-remove="webIndex >= 0" :can-move-earlier="webIndex > 0"
 				:can-move-later="webIndex < state.links.length - 1" :error="error" :saving="saving"
 				@save="saveCard" @cancel="cardOpen = false" @remove="deleteCard" @move="moveCard(editingCard.id, $event)" />

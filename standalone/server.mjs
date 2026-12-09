@@ -14,6 +14,7 @@ const iconPath = /^\/api\/icons\/([a-f0-9]{64}\.png)$/
 const originalFile = /^[a-f0-9]{64}\.svg$/
 const pngPrefix = 'data:image/png;base64,'
 const svgPrefix = 'data:image/svg+xml;base64,'
+const bodyLimit = 8 * 1024 * 1024
 const svgLimit = 4 * 1024 * 1024
 const inventoryFile = '/snapshot/inventory.json'
 const widgetNames = ['system', 'storage', 'network']
@@ -46,7 +47,7 @@ try {
 	const wasDefault = saved.widgets.join(',') === 'clock,system,storage,network'
 	const widgets = wasDefault ? defaults.widgets : saved.widgets.filter(widget => widgetNames.includes(widget))
 	const { revision, links } = saved
-	const wallpaper = Object.hasOwn(wallpapers, saved.wallpaper) ? saved.wallpaper : defaults.wallpaper
+	const wallpaper = validWallpaper(saved.wallpaper) ? saved.wallpaper : defaults.wallpaper
 	dashboard = { revision, links, wallpaper, widgets }
 } catch (error) {
 	if (error.code !== 'ENOENT') throw error
@@ -132,9 +133,13 @@ function validCards(cards) {
 	return true
 }
 
+function validWallpaper(value) {
+	return typeof value === 'string' && Object.hasOwn(wallpapers, value)
+}
+
 function validate(value) {
 	return Number.isSafeInteger(value?.revision)
-		&& Object.hasOwn(wallpapers, value.wallpaper)
+		&& validWallpaper(value.wallpaper)
 		&& Array.isArray(value.widgets) && new Set(value.widgets).size === value.widgets.length
 		&& value.widgets.every(widget => widgetNames.includes(widget))
 		&& validCards(value.links)
@@ -157,9 +162,11 @@ async function save(req, res) {
 	}
 	let body = ''
 	req.setEncoding('utf8')
+	let size = 0
 	for await (const chunk of req) {
+		size += Buffer.byteLength(chunk)
+		if (size > bodyLimit) return json(res, 413, { error: 'Dashboard data is too large.' })
 		body += chunk
-		if (body.length > 8 * 1024 * 1024) return json(res, 413, { error: 'Dashboard data is too large.' })
 	}
 	let next
 	try {
@@ -225,4 +232,4 @@ const server = createServer(async (req, res) => {
 		else res.destroy()
 	}
 })
-server.listen(port, '0.0.0.0', () => console.log(`Dashboard listening on port ${port}`))
+server.listen(port, process.env.DASHBOARD_HOST || '0.0.0.0', () => console.log(`Dashboard listening on port ${server.address().port}`))
