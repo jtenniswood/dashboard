@@ -121,7 +121,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { nanoid } from 'nanoid'
 // The default UMD build bundles a second set of browser polyfills.
 import Draggable from 'vuedraggable/src/vuedraggable.js'
@@ -163,7 +163,8 @@ const drives = computed(() => {
 	return [...hostDrives.value, { name: 'Docker data', total, used }]
 })
 const wallpaper = computed(() => state.value?.wallpaper || 'wallpaper01')
-let timer
+const visible = ref(!document.hidden)
+let refreshing = false
 
 async function load() {
 	error.value = ''
@@ -182,7 +183,9 @@ async function refreshMetrics() {
 		if (!response.ok) throw new Error()
 		metrics.value = await response.json()
 		metricsUnavailable.value = false
-		if (metrics.value.network) networkHistory.value = [...networkHistory.value.slice(-24), metrics.value.network]
+		if (metrics.value.network && state.value.widgets.includes('network')) {
+			networkHistory.value = [...networkHistory.value.slice(-24), metrics.value.network]
+		}
 	} catch {
 		metrics.value = null
 		metricsUnavailable.value = true
@@ -353,16 +356,35 @@ async function moveCard(id, offset) {
 	await save({ links })
 }
 
-onMounted(() => {
-	load()
-	refreshMetrics()
-	refreshDrives()
-	timer = setInterval(() => {
-		refreshMetrics()
-		refreshDrives()
-	}, 5000)
+async function refreshWidgets() {
+	// Switching back to the tab can happen before the previous request finishes.
+	if (refreshing) return
+	refreshing = true
+	try {
+		const requests = [refreshMetrics()]
+		if (state.value.widgets.includes('storage')) requests.push(refreshDrives())
+		await Promise.all(requests)
+	} finally {
+		refreshing = false
+	}
+}
+
+function updateVisibility() {
+	visible.value = !document.hidden
+}
+
+watch(() => visible.value && state.value?.widgets.length > 0, (active, previous, onCleanup) => {
+	if (!active) return
+	refreshWidgets()
+	const timer = setInterval(refreshWidgets, 5000)
+	onCleanup(() => clearInterval(timer))
 })
-onUnmounted(() => clearInterval(timer))
+
+onMounted(() => {
+	document.addEventListener('visibilitychange', updateVisibility)
+	load()
+})
+onUnmounted(() => document.removeEventListener('visibilitychange', updateVisibility))
 </script>
 
 <style lang="scss">

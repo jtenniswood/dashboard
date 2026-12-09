@@ -40,7 +40,12 @@ async function declaredIcons(address) {
 			referrerPolicy: 'no-referrer',
 			signal: AbortSignal.timeout(3500),
 		})
-		if (!response.ok || !response.body || !response.headers.get('content-type')?.includes('text/html')) return []
+		if (!response.body) return []
+		if (!response.ok || !/^text\/html(?:\s*;|$)/i.test(response.headers.get('content-type') || '')) {
+			// A card can point at a large download rather than an HTML page.
+			response.body.cancel().catch(() => {})
+			return []
+		}
 		const fragment = document.createElement('template')
 		fragment.innerHTML = await readHead(response)
 		const declaredBase = fragment.content.querySelector('base[href]')?.getAttribute('href')
