@@ -54,3 +54,13 @@ The source snapshot comes from [ReCasaOS/CasaOS-UI at 6eb0735](https://github.co
 - **Moena under stars** by [Benjamin Voros](https://unsplash.com/photos/snow-mountain-under-stars-phIFdC6lA4E).
 
 These photographs are distributed under the [Unsplash License](https://unsplash.com/license).
+
+## Published Docker images
+
+Every push to `main` builds Linux images for AMD64 and ARM64. Pull the current build with:
+
+```sh
+docker pull ghcr.io/jtenniswood/dashboard:latest
+```
+
+To use a specific build, replace `latest` with the full 40-character commit SHA. A push with multiple commits publishes each commit on the main branch’s first-parent history. Merged branches get a build for the merge commit. Pull requests and feature branches do not publish images.
