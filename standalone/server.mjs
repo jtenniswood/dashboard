@@ -76,10 +76,10 @@ function decodeImage(value, prefix, maxLength) {
 	return bytes.length > 0 && bytes.toString('base64') === encoded ? bytes : null
 }
 
-function validIcon(value) {
+function validIcon(value, previous) {
 	if (value === '' || validURL(value)) return true
 	const file = typeof value === 'string' && iconPath.exec(value)?.[1]
-	if (file) return existsSync(resolve(iconDir, file))
+	if (file) return previous?.icon === value || existsSync(resolve(iconDir, file))
 	const png = decodeImage(value, pngPrefix, 100000)
 	return png && png.length >= 33
 		&& png.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'))
@@ -88,7 +88,7 @@ function validIcon(value) {
 		&& png.readUInt32BE(20) > 0 && png.readUInt32BE(20) <= 128
 }
 
-function validIconDetails({ icon, iconSource, iconDesign }) {
+function validIconDetails({ icon, iconSource, iconDesign }, previous) {
 	if (iconSource === undefined && iconDesign === undefined) return true
 	if (!icon.startsWith(pngPrefix) && !iconPath.test(icon)) return false
 	if (iconDesign !== undefined) {
@@ -96,7 +96,9 @@ function validIconDetails({ icon, iconSource, iconDesign }) {
 			&& /^[a-z0-9_]{1,80}$/.test(iconDesign.symbol) && /^#[a-f0-9]{6}$/i.test(iconDesign.colour)
 	}
 	if (typeof iconSource !== 'string') return false
-	if (originalFile.test(iconSource)) return existsSync(resolve(iconDir, iconSource))
+	if (originalFile.test(iconSource)) {
+		return (previous?.icon === icon && previous.iconSource === iconSource) || existsSync(resolve(iconDir, iconSource))
+	}
 	const svg = decodeImage(iconSource, svgPrefix, svgPrefix.length + Math.ceil(svgLimit / 3) * 4)
 	return svg && svg.length <= svgLimit && /<svg(?:[\s>/])/i.test(svg.toString('utf8'))
 }
@@ -122,12 +124,16 @@ function storeCard({ id, name, url, icon, iconSource, iconDesign }) {
 
 function validCards(cards) {
 	if (!Array.isArray(cards) || cards.length > 200) return false
+	// Keep unchanged file references even during a partial restore. Only new
+	// references need a disk check, so one missing file cannot block all edits.
+	const existing = new Map(dashboard.links.map(card => [card.id, card]))
 	const ids = new Set()
 	for (const card of cards) {
+		const previous = existing.get(card?.id)
 		if (typeof card?.id !== 'string' || !/^[a-zA-Z0-9_-]{10,40}$/.test(card.id) || ids.has(card.id)
 			|| typeof card.name !== 'string' || !card.name.trim() || card.name.length > 80
 			|| !validURL(card.url)
-			|| !validIcon(card.icon) || !validIconDetails(card)) return false
+			|| !validIcon(card.icon, previous) || !validIconDetails(card, previous)) return false
 		ids.add(card.id)
 	}
 	return true
