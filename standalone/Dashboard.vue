@@ -158,9 +158,9 @@ const cpuCountLabel = computed(() => {
 	return cores === 1 ? '1 core' : `${cores} cores`
 })
 const drives = computed(() => {
-	if (!metrics.value) return hostDrives.value
-	const { diskTotal: total, diskUsed: used } = metrics.value
-	return [...hostDrives.value, { name: 'Docker data', total, used }]
+	if (!metrics.value && !metricsUnavailable.value) return hostDrives.value
+	const docker = driveReading('Docker data', metrics.value?.diskTotal, metrics.value?.diskUsed)
+	return [...hostDrives.value, docker]
 })
 const wallpaper = computed(() => state.value?.wallpaper || 'wallpaper01')
 const visible = ref(!document.hidden)
@@ -206,8 +206,13 @@ function size(bytes) {
 
 const capacityNumber = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
 
+function driveReading(name, total, used) {
+	if (!Number.isFinite(total) || total <= 0 || !Number.isFinite(used) || used < 0 || used > total) return { name }
+	return { name, total, used }
+}
+
 function driveUsage(drive) {
-	return Math.max(0, Math.min(100, 100 * drive.used / drive.total))
+	return 100 * (drive.used / drive.total)
 }
 
 function driveSize(bytes) {
@@ -243,7 +248,14 @@ async function refreshDrives() {
 		const response = await fetch('/api/inventory', { signal: AbortSignal.timeout(4500) })
 		if (!response.ok) throw new Error()
 		const { drives } = await response.json()
-		hostDrives.value = drives
+		const readings = new Map()
+		for (const drive of drives) {
+			if (typeof drive?.name !== 'string') continue
+			const name = drive.name.trim()
+			if (!name || name === 'Docker data') continue
+			readings.set(name, driveReading(name, drive.total, drive.used))
+		}
+		hostDrives.value = [...readings.values()]
 	} catch {
 		hostDrives.value = []
 	}

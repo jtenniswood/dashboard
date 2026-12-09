@@ -115,3 +115,42 @@ it('keeps a single refresh in flight across quick tab switches and clears the ti
 		vi.unstubAllGlobals()
 	}
 })
+
+it('shows failed disk readings as unavailable and recovers without reloading', async () => {
+	vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+	let online = false
+	vi.stubGlobal('fetch', async (path) => {
+		if (path === '/api/dashboard')
+			return Response.json({ links: [], widgets: ['storage'] })
+		if (!online)
+			return new Response(null, { status: 503 })
+		if (path === '/api/metrics')
+			return Response.json({ diskUsed: 25, diskTotal: 100 })
+		return Response.json({
+			drives: [
+				null,
+				{ name: 'Docker data' },
+				{ name: 'Offline', total: 50, used: 100 },
+				{ name: 'Backup' },
+				{ name: 'Backup', total: 100, used: 50 },
+			],
+		})
+	})
+	const wrapper = mountDashboard()
+	try {
+		await flushPromises()
+		expect(wrapper.get('.storage-widget').text()).toContain('Capacity unavailable')
+		online = true
+		await vi.advanceTimersByTimeAsync(5000)
+		await flushPromises()
+		const drives = wrapper.findAll('.drive')
+		expect(drives.map(drive => drive.get('.drive-name').text())).toEqual(['Offline', 'Backup', 'Docker data'])
+		expect(drives[0].text()).toContain('Capacity unavailable')
+		expect(drives[1].text()).toContain('Used: 50%')
+		expect(drives[2].text()).toContain('Used: 25%')
+	} finally {
+		wrapper.unmount()
+		vi.useRealTimers()
+		vi.unstubAllGlobals()
+	}
+})
