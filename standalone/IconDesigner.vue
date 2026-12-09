@@ -2,7 +2,7 @@
 	<section class="modal-card-body designer">
 		<div class="designer-preview">
 			<div class="icon-sample" :style="{ background: iconGradient(colour), color: iconForeground(colour) }" aria-label="Icon preview">
-				<span v-if="ready" class="symbol" aria-hidden="true">{{ glyph(selectedCodepoint) }}</span>
+				<span v-if="selected" class="symbol" aria-hidden="true">{{ selected.glyph }}</span>
 			</div>
 			<div class="colour-field">
 				<span class="colour-label">Background colour</span>
@@ -13,78 +13,62 @@
 			<input id="icon-search" v-model="search" class="input" type="search" placeholder="Search icons" autocomplete="off">
 		</b-field>
 		<p v-if="error" class="has-text-danger" role="alert">{{ error }}</p>
-		<p v-else-if="!ready" role="status">Loading icons…</p>
+		<p v-else-if="!selected" role="status">Loading icons…</p>
 		<p v-else-if="!matches.length" role="status">No matching icons.</p>
 		<div v-else ref="grid" class="symbol-grid" aria-label="Matching icons">
-			<button v-for="[name, codepoint] in matches" :key="name" v-memo="[name === symbol]" type="button"
-				:aria-label="label(name)" :title="label(name)" :aria-pressed="name === symbol" @click="select(name, codepoint)">
-				<span class="symbol" aria-hidden="true">{{ glyph(codepoint) }}</span>
+			<button v-for="{ name, label, glyph } in matches" :key="name" v-memo="[name === symbol]" type="button"
+				:aria-label="label" :title="label" :aria-pressed="name === symbol" @click="symbol = name">
+				<span class="symbol" aria-hidden="true">{{ glyph }}</span>
 			</button>
 		</div>
 	</section>
 	<footer class="modal-card-foot modal-actions">
 		<div class="right-actions">
 			<b-button @click="$emit('cancel')">Back</b-button>
-			<b-button type="is-primary" :disabled="!ready" @click="apply">Use icon</b-button>
+			<b-button type="is-primary" :disabled="!selected" @click="apply">Use icon</b-button>
 		</div>
 	</footer>
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import ColourPalette from './ColourPalette.vue'
-import { defaultIconColour, drawMaterialIcon, glyph, iconForeground, iconGradient, loadMaterialSymbols } from './material-icon.js'
+import { defaultIconColour, drawMaterialIcon, iconForeground, iconGradient, loadMaterialSymbols } from './material-icon.js'
 
 const props = defineProps({ initial: { type: Object, default: null } })
 const emit = defineEmits(['apply', 'cancel'])
 
-const featured = ['language', 'sync', 'home', 'folder', 'dns', 'storage', 'dashboard', 'movie', 'photo_camera', 'calendar_month',
-	'checklist', 'monitoring', 'cloud', 'newspaper', 'music_note', 'terminal', 'hub', 'code', 'settings', 'public', 'vpn_key']
-
-const symbol = ref(props.initial?.symbol || featured[0])
+const symbol = ref(props.initial?.symbol)
 const colour = ref(props.initial?.colour || defaultIconColour)
-const selectedCodepoint = ref('')
-const icons = ref([])
+const library = shallowRef(null)
+const selected = computed(() => library.value?.byName.get(symbol.value))
 const search = ref('')
 const grid = ref(null)
-const ready = ref(false)
 const error = ref('')
 const matches = computed(() => {
+	const icons = library.value?.icons ?? []
 	const terms = search.value.trim().toLowerCase().split(/[\s_-]+/).filter(Boolean)
-	if (!terms.length) return icons.value
-	return icons.value.filter(([name]) => terms.every(term => name.includes(term)))
+	if (!terms.length) return icons
+	return icons.filter(({ name }) => terms.every(term => name.includes(term)))
 })
 
 watch(search, () => {
 	if (grid.value) grid.value.scrollTop = 0
 }, { flush: 'post' })
 
-function label(name) {
-	return name.replaceAll('_', ' ')
-}
-
-function select(name, codepoint) {
-	symbol.value = name
-	selectedCodepoint.value = codepoint
-}
-
 onMounted(async () => {
 	try {
-		const byName = await loadMaterialSymbols()
-		const picked = featured.filter(name => byName.has(name)).map(name => [name, byName.get(name)])
-		icons.value = [...picked, ...[...byName].filter(([name]) => !featured.includes(name))]
-		const initial = byName.has(symbol.value) ? symbol.value : featured[0]
-		select(initial, byName.get(initial))
-		ready.value = true
+		library.value = await loadMaterialSymbols()
+		if (!selected.value) symbol.value = library.value.icons[0].name
 	} catch {
 		error.value = 'Could not load the Material Symbols.'
 	}
 })
 
 function apply() {
-	if (!ready.value) return
+	if (!selected.value) return
 	emit('apply', {
-		icon: drawMaterialIcon(selectedCodepoint.value, colour.value),
+		icon: drawMaterialIcon(selected.value.glyph, colour.value),
 		design: { symbol: symbol.value, colour: colour.value },
 	})
 }

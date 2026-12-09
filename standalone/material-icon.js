@@ -2,6 +2,23 @@ export const defaultIconColour = '#2878c9'
 const iconFont = '500 88px "Dashboard Material Symbols"'
 let library
 
+const featured = ['language', 'sync', 'home', 'folder', 'dns', 'storage', 'dashboard', 'movie', 'photo_camera', 'calendar_month',
+	'checklist', 'monitoring', 'cloud', 'newspaper', 'music_note', 'terminal', 'hub', 'code', 'settings', 'public', 'vpn_key']
+
+function parseSymbols(text) {
+	const byName = new Map()
+	for (const line of text.trim().split('\n')) {
+		const match = /^([a-z0-9_]+)\s+([a-f0-9]{4,6})$/i.exec(line.trim())
+		if (!match) throw new Error('Invalid Material Symbols catalogue.')
+		const [, name, code] = match
+		const glyph = String.fromCodePoint(Number.parseInt(code, 16))
+		byName.set(name, { name, glyph, label: name.replaceAll('_', ' ') })
+	}
+	const first = featured.map(name => byName.get(name)).filter(Boolean)
+	const icons = [...first, ...Array.from(byName.values()).filter(icon => !featured.includes(icon.name))]
+	return { byName, icons }
+}
+
 export function loadMaterialSymbols() {
 	if (!library) {
 		library = Promise.all([
@@ -9,7 +26,7 @@ export function loadMaterialSymbols() {
 			document.fonts.load(iconFont, '\ue894'),
 		]).then(async ([response, faces]) => {
 			if (!response.ok || !faces.length) throw new Error('Could not load the Material Symbols.')
-			return new Map((await response.text()).trim().split('\n').map(row => row.trim().split(/\s+/)))
+			return parseSymbols(await response.text())
 		}).catch(error => {
 			library = undefined
 			throw error
@@ -44,11 +61,7 @@ export function iconForeground(colour) {
 	return whiteContrast >= charcoalContrast ? 'white' : '#183343'
 }
 
-export function glyph(codepoint) {
-	return String.fromCodePoint(parseInt(codepoint, 16))
-}
-
-export function drawMaterialIcon(codepoint, colour) {
+export function drawMaterialIcon(glyph, colour) {
 	const canvas = document.createElement('canvas')
 	canvas.width = 128
 	canvas.height = 128
@@ -65,6 +78,6 @@ export function drawMaterialIcon(codepoint, colour) {
 	context.font = iconFont
 	context.textAlign = 'center'
 	context.textBaseline = 'middle'
-	context.fillText(glyph(codepoint), 64, 64)
+	context.fillText(glyph, 64, 64)
 	return canvas.toDataURL('image/png')
 }

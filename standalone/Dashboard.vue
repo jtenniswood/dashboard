@@ -307,9 +307,9 @@ async function recolourCard(id, colour) {
 	recolouring.value = true
 	try {
 		const library = await loadMaterialSymbols()
-		const codepoint = library.get(card.iconDesign.symbol)
-		if (!codepoint) throw new Error()
-		const icon = drawMaterialIcon(codepoint, colour)
+		const symbol = library.byName.get(card.iconDesign.symbol)
+		if (!symbol) throw new Error()
+		const icon = drawMaterialIcon(symbol.glyph, colour)
 		const iconDesign = { ...card.iconDesign, colour }
 		await save({ links: state.value.links.map(link => link.id === id ? { ...link, icon, iconDesign } : link) })
 	} catch {
