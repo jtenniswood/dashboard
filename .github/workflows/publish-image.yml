@@ -1,0 +1,62 @@
+name: Publish dashboard image
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/jtenniswood/dashboard
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
+        with:
+          platforms: arm64
+
+      - name: Publish each main commit by full SHA
+        shell: bash
+        env:
+          BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx create --driver docker-container --use
+
+          # Follow main through merges without publishing intermediate PR commits.
+          commits="$GITHUB_SHA"
+          if git merge-base --is-ancestor "$BEFORE" "$GITHUB_SHA"; then
+            commits=$(git rev-list --reverse --first-parent "$BEFORE..$GITHUB_SHA")
+          fi
+          for sha in $commits; do
+            git checkout --detach "$sha"
+            docker buildx build --platform linux/amd64,linux/arm64 \
+              --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+              --label "org.opencontainers.image.revision=$sha" \
+              --tag "$IMAGE:$sha" --push .
+          done
+
+  latest:
+    needs: build
+    runs-on: ubuntu-latest
+    concurrency: dashboard-latest
+    steps:
+      - name: Update latest only if this commit still heads main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [ "$head" = "$GITHUB_SHA" ]; then
+            echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+            docker buildx imagetools create --tag "$IMAGE:latest" "$IMAGE:$GITHUB_SHA"
+          fi
