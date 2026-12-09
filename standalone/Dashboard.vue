@@ -121,7 +121,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { nanoid } from 'nanoid'
 // The default UMD build bundles a second set of browser polyfills.
 import Draggable from 'vuedraggable/src/vuedraggable.js'
@@ -158,12 +158,13 @@ const cpuCountLabel = computed(() => {
 	return cores === 1 ? '1 core' : `${cores} cores`
 })
 const drives = computed(() => {
-	if (!metrics.value) return hostDrives.value
-	const { diskTotal: total, diskUsed: used } = metrics.value
-	return [...hostDrives.value, { name: 'Docker data', total, used }]
+	if (!metrics.value && !metricsUnavailable.value) return hostDrives.value
+	const docker = driveReading('Docker data', metrics.value?.diskTotal, metrics.value?.diskUsed)
+	return [...hostDrives.value, docker]
 })
 const wallpaper = computed(() => state.value?.wallpaper || 'wallpaper01')
-let timer
+const visible = ref(!document.hidden)
+let refreshing = false
 
 async function load() {
 	error.value = ''
@@ -182,7 +183,9 @@ async function refreshMetrics() {
 		if (!response.ok) throw new Error()
 		metrics.value = await response.json()
 		metricsUnavailable.value = false
-		if (metrics.value.network) networkHistory.value = [...networkHistory.value.slice(-24), metrics.value.network]
+		if (metrics.value.network && state.value.widgets.includes('network')) {
+			networkHistory.value = [...networkHistory.value.slice(-24), metrics.value.network]
+		}
 	} catch {
 		metrics.value = null
 		metricsUnavailable.value = true
@@ -203,8 +206,13 @@ function size(bytes) {
 
 const capacityNumber = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
 
+function driveReading(name, total, used) {
+	if (!Number.isFinite(total) || total <= 0 || !Number.isFinite(used) || used < 0 || used > total) return { name }
+	return { name, total, used }
+}
+
 function driveUsage(drive) {
-	return Math.max(0, Math.min(100, 100 * drive.used / drive.total))
+	return 100 * (drive.used / drive.total)
 }
 
 function driveSize(bytes) {
@@ -240,7 +248,14 @@ async function refreshDrives() {
 		const response = await fetch('/api/inventory', { signal: AbortSignal.timeout(4500) })
 		if (!response.ok) throw new Error()
 		const { drives } = await response.json()
-		hostDrives.value = drives
+		const readings = new Map()
+		for (const drive of drives) {
+			if (typeof drive?.name !== 'string') continue
+			const name = drive.name.trim()
+			if (!name || name === 'Docker data') continue
+			readings.set(name, driveReading(name, drive.total, drive.used))
+		}
+		hostDrives.value = [...readings.values()]
 	} catch {
 		hostDrives.value = []
 	}
@@ -353,16 +368,35 @@ async function moveCard(id, offset) {
 	await save({ links })
 }
 
-onMounted(() => {
-	load()
-	refreshMetrics()
-	refreshDrives()
-	timer = setInterval(() => {
-		refreshMetrics()
-		refreshDrives()
-	}, 5000)
+async function refreshWidgets() {
+	// Switching back to the tab can happen before the previous request finishes.
+	if (refreshing) return
+	refreshing = true
+	try {
+		const requests = [refreshMetrics()]
+		if (state.value.widgets.includes('storage')) requests.push(refreshDrives())
+		await Promise.all(requests)
+	} finally {
+		refreshing = false
+	}
+}
+
+function updateVisibility() {
+	visible.value = !document.hidden
+}
+
+watch(() => visible.value && state.value?.widgets.length > 0, (active, previous, onCleanup) => {
+	if (!active) return
+	refreshWidgets()
+	const timer = setInterval(refreshWidgets, 5000)
+	onCleanup(() => clearInterval(timer))
 })
-onUnmounted(() => clearInterval(timer))
+
+onMounted(() => {
+	document.addEventListener('visibilitychange', updateVisibility)
+	load()
+})
+onUnmounted(() => document.removeEventListener('visibilitychange', updateVisibility))
 </script>
 
 <style lang="scss">

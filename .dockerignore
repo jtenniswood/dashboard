@@ -1,9 +1,11 @@
 .git
 .github
+.worktrees
 .cache
 node_modules
 dist
 build
 .env*.local
 
+data
 inventory
